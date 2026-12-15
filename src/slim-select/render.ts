@@ -891,14 +891,17 @@ export default class Render {
 
     // Add values that dont currently exist
     currentNodes = this.main.values.childNodes as NodeListOf<HTMLDivElement>
+    const valueOut = this.classes.getFirst('valueOut')
     for (let d = 0; d < selectedOptions.length; d++) {
+      // Chips that are animating out do not count as a position
+      const liveChip = Array.from(currentNodes).filter((node) => !node.classList.contains(valueOut))[d] ?? null
       let shouldAdd = true
       for (let i = 0; i < currentNodes.length; i++) {
         if (selectedOptions[d].id === String(currentNodes[i].dataset.id)) {
           if (this.settings.keepOrder) {
             const chip = currentNodes[i]
-            if (chip.classList.contains(this.classes.getFirst('valueOut'))) continue
-            if (i !== d) this.main.values.insertBefore(chip, currentNodes[d])
+            if (chip.classList.contains(valueOut)) continue
+            if (chip !== liveChip) this.main.values.insertBefore(chip, liveChip)
           }
           shouldAdd = false
           break
@@ -908,7 +911,7 @@ export default class Render {
       // If shouldAdd, insertAdjacentElement it to the values container in the order of the selectedOptions
       if (shouldAdd) {
         if (this.settings.keepOrder) {
-          this.main.values.insertBefore(this.multipleValue(selectedOptions[d]), currentNodes.item(d))
+          this.main.values.insertBefore(this.multipleValue(selectedOptions[d]), liveChip)
         } else {
           // else we will insert it in the order of the selectedOptions
           if (currentNodes.length === 0) {

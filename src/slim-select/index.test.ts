@@ -441,6 +441,24 @@ describe('SlimSelect Module', () => {
       expect(slim.getSelected()).toEqual(['C', 'A', 'B'])
     })
 
+    test('keepOrder survives setData when the new options have no ids', () => {
+      document.body.innerHTML = '<select multiple><option>A</option><option>B</option><option>C</option></select>'
+      const slim = new SlimSelect({ select: 'select', settings: { keepOrder: true } })
+      slim.setSelected(['C', 'A'])
+      slim.setData([{ text: 'B' }, { text: 'A', selected: true }, { text: 'C', selected: true }])
+      expect(slim.getSelected()).toEqual(['C', 'A'])
+    })
+
+    test('keepOrder leaves the other chips in place while a removed chip animates out', () => {
+      document.body.innerHTML = '<select multiple><option>A</option><option>B</option><option>C</option></select>'
+      const slim = new SlimSelect({ select: 'select', settings: { keepOrder: true } })
+      slim.setSelected(['C', 'A', 'B'])
+      document.querySelector<HTMLElement>('.ss-value-delete')!.click()
+      const chips = Array.from(document.querySelectorAll('.ss-value'))
+      expect(chips.map((chip) => chip.textContent)).toEqual(['C', 'A', 'B'])
+      expect(chips.map((chip) => chip.classList.contains('ss-value-out'))).toEqual([true, false, false])
+    })
+
     test('keepOrder: true preserves click order in getSelected', () => {
       document.body.innerHTML = `
         <select id="test" multiple>
