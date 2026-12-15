@@ -342,6 +342,39 @@ describe('SlimSelect React Component', () => {
         { timeout: 500 }
       )
     })
+
+    test.each([
+      { multiple: false, value: '2' },
+      { multiple: true, value: ['1', '2'] }
+    ])('does not report a change when data updates (multiple: $multiple)', async ({ multiple, value }) => {
+      const ref = createRef<SlimSelectRef>()
+      const onChange = vi.fn()
+      const afterChange = vi.fn()
+      const props = { ref, multiple, value, onChange, events: { afterChange } }
+      const { rerender } = render(<SlimSelectReact {...props} data={BASIC_DATA} />)
+      const slim = await expectSlimSelect(ref)
+
+      rerender(<SlimSelectReact {...props} data={[...BASIC_DATA, { value: '4', text: 'Option 4' }]} />)
+
+      expect(slim.getData()).toHaveLength(4)
+      expect(slim.getSelected()).toEqual([value].flat())
+      expect(onChange).not.toHaveBeenCalled()
+      expect(afterChange).not.toHaveBeenCalled()
+
+      slim.setSelected('4')
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    test('reports a selection made by new data when there is no value', async () => {
+      const ref = createRef<SlimSelectRef>()
+      const onChange = vi.fn()
+      const { rerender } = render(<SlimSelectReact ref={ref} data={BASIC_DATA} onChange={onChange} />)
+      await expectSlimSelect(ref)
+      rerender(
+        <SlimSelectReact ref={ref} data={[{ value: '4', text: 'Option 4', selected: true }]} onChange={onChange} />
+      )
+      expect(onChange).toHaveBeenCalledWith('4')
+    })
   })
 
   describe('Settings Prop', () => {

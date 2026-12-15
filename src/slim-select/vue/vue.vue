@@ -61,7 +61,8 @@ export default defineComponent({
     return {
       slim: null as SlimSelect | null,
       // Last :data prop applied to SlimSelect — skips setData when parents recreate arrays
-      lastAppliedData: null as (Partial<Option> | Partial<Optgroup>)[] | null
+      lastAppliedData: null as (Partial<Option> | Partial<Optgroup>)[] | null,
+      applyingData: false
     }
   },
   mounted() {
@@ -112,7 +113,10 @@ export default defineComponent({
         ) {
           return
         }
+        // setData resets the selection until modelValue is re-applied below, so do not report that
+        this.applyingData = this.$props.modelValue !== undefined
         this.slim.setData(newData)
+        this.applyingData = false
         this.lastAppliedData = structuredClone(deepToRaw(newData))
         this.syncModelValueToSlimSelect(false)
       },
@@ -146,7 +150,7 @@ export default defineComponent({
       newVal: Option[],
       ogAfterChange?: (newVal: Option[]) => void
     ): void {
-      if (!this.slim) return
+      if (!this.slim || this.applyingData) return
 
       const value = this.multiple
         ? newVal.map((option) => option.value)

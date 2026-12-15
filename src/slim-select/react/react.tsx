@@ -49,6 +49,7 @@ const SlimSelect = forwardRef<SlimSelectRef, SlimSelectProps>(
     const lastAppliedDataRef = useRef<
       (Partial<Option> | Partial<Optgroup>)[] | null
     >(null)
+    const applyingDataRef = useRef(false)
 
     // Refs keep callbacks/props fresh without re-initializing SlimSelect
     const onChangeRef = useRef(onChange)
@@ -140,7 +141,7 @@ const SlimSelect = forwardRef<SlimSelectRef, SlimSelectProps>(
     }
 
     const handleAfterChange = (newVal: Option[]) => {
-      if (!slimSelectRef.current) return
+      if (!slimSelectRef.current || applyingDataRef.current) return
 
       const multi = multipleRef.current
       const newValue = multi
@@ -251,7 +252,10 @@ const SlimSelect = forwardRef<SlimSelectRef, SlimSelectProps>(
         return
       }
 
+      // setData resets the selection until value is re-applied below, so do not report that
+      applyingDataRef.current = valueRef.current !== undefined
       slimSelectRef.current.setData(data)
+      applyingDataRef.current = false
       lastAppliedDataRef.current = structuredClone(data)
 
       if (valueRef.current !== undefined) {
