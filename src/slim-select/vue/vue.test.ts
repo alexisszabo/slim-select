@@ -335,6 +335,34 @@ describe('SlimSelect Vue Component', () => {
 
       expect(slim.getSelected()).toEqual(['b', 'c'])
     })
+
+    test.each([
+      { multiple: false, modelValue: 'opt2' },
+      { multiple: true, modelValue: ['opt1', 'opt2'] }
+    ])('does not report a change when data updates (multiple: $multiple)', async ({ multiple, modelValue }) => {
+      const afterChange = vi.fn()
+      wrapper = mount(SlimSelectVue, {
+        props: { modelValue, multiple, data: THREE_OPTIONS, events: { afterChange } }
+      })
+      await nextTick()
+
+      await wrapper.setProps({ data: [...THREE_OPTIONS, { value: 'opt4', text: 'Option 4' }] })
+
+      expect(wrapper.vm.slim.getData()).toHaveLength(4)
+      expect(wrapper.vm.slim.getSelected()).toEqual([modelValue].flat())
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+      expect(afterChange).not.toHaveBeenCalled()
+
+      wrapper.vm.slim.setSelected('opt4')
+      expect(wrapper.emitted('update:modelValue')).toHaveLength(1)
+    })
+
+    test('reports a selection made by new data when there is no modelValue', async () => {
+      wrapper = mount(SlimSelectVue, { props: { data: THREE_OPTIONS } })
+      await nextTick()
+      await wrapper.setProps({ data: [{ value: 'opt4', text: 'Option 4', selected: true }] })
+      expect(wrapper.emitted('update:modelValue')).toEqual([['opt4']])
+    })
   })
 
   describe('Settings Prop', () => {
