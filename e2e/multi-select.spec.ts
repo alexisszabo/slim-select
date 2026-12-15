@@ -104,6 +104,20 @@ test.describe('multi select', () => {
     expect(destroyed).toEqual(['A', 'B', 'C'])
   })
 
+  test('keepOrder submits in order after the select moves to another form', async ({ page }) => {
+    const values = await page.evaluate(() => {
+      const [from, to] = [document.createElement('form'), document.createElement('form')]
+      from.innerHTML = '<select name="items" multiple><option>A</option><option>B</option><option>C</option></select>'
+      document.body.append(from, to)
+      const select = from.querySelector('select')!
+      const slim = new (window as any).SlimSelect({ select, settings: { keepOrder: true } })
+      slim.setSelected(['C', 'A', 'B'])
+      to.append(select)
+      return new FormData(to).getAll('items')
+    })
+    expect(values).toEqual(['C', 'A', 'B'])
+  })
+
   test('stays open when closeOnSelect is false', async ({ page }) => {
     await openSelect(page, 'multi')
     await option(page, 'multi', 'Green').click()

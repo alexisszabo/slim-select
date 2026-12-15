@@ -170,9 +170,10 @@ export default class SlimSelect {
     const data = config.data ? config.data : this.select.getData()
     this.store = new Store(this.settings.isMultiple ? 'multiple' : 'single', data, this.settings.keepOrder)
     if (this.store.keepOrder) {
-      // Without a form yet, listen on the document in case the select joins one later
-      this.formDataTarget = this.selectEl.form ?? document
-      this.formDataTarget.addEventListener('formdata', this.orderFormData)
+      // The select can join or change forms, so listen on the document unless its form is outside it
+      const { form } = this.selectEl
+      this.formDataTarget = form && form.getRootNode() !== document ? form : document
+      this.formDataTarget.addEventListener('formdata', this.orderFormData, true)
     }
 
     // If data is passed update the original select element
@@ -614,7 +615,7 @@ export default class SlimSelect {
   }
 
   public destroy(): void {
-    this.formDataTarget?.removeEventListener('formdata', this.orderFormData)
+    this.formDataTarget?.removeEventListener('formdata', this.orderFormData, true)
     this.lifecycle.destroy()
 
     this.render.stopPositionTracking()
