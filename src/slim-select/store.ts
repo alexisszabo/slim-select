@@ -65,14 +65,17 @@ export default class Store {
   // Main data set, never null
   private data: (Option | Optgroup)[] = []
   private selectedOrder: string[] = []
+  public readonly keepOrder: boolean
   /** Baseline option list — restored when search is cleared (API results are temporary). */
   private catalog: (Option | Optgroup)[] | null = null
 
   constructor(
     type: 'single' | 'multiple',
-    data: (Partial<Option> | Partial<Optgroup>)[]
+    data: (Partial<Option> | Partial<Optgroup>)[],
+    keepOrder = false
   ) {
     this.selectType = type
+    this.keepOrder = type === 'multiple' && keepOrder
     this.setData(data)
     this.snapshotCatalog()
   }
@@ -227,12 +230,10 @@ export default class Store {
     // Convert new data to full data array
     const newData = this.partialToFullData(data)
 
-    let selectedOptionsBeforeUpdate: Option[] = []
+    const selectedOptionsBeforeUpdate =
+      preserveSelected || this.keepOrder ? this.getSelectedOptions() : []
 
     if (preserveSelected) {
-      // Get currently selected options before updating data
-      selectedOptionsBeforeUpdate = this.getSelectedOptions()
-
       // Check which selected options are missing from new data
       const missingSelected: Option[] = []
       selectedOptionsBeforeUpdate.forEach((selectedOption) => {
@@ -255,6 +256,14 @@ export default class Store {
       this.setSelectedBy('id', selectedIds, allowEmptySelection)
     } else {
       this.data = newData
+      // Native option edits can regenerate ids. Retain the order of the
+      // surviving picks, but let the incoming data decide membership.
+      if (this.keepOrder) {
+        this.selectedOrder = selectedOptionsBeforeUpdate.flatMap((selected) => {
+          const match = this.findOptionInData(newData, selected)
+          return match?.selected ? [match.id] : []
+        })
+      }
     }
 
     // Run this.data through setSelected by value
@@ -388,7 +397,9 @@ export default class Store {
       }
     }
 
-    return selected
+    // Clicks, callbacks, and search all build on this selection. Keep the
+    // catalog in its original order even when the selected values differ.
+    return this.keepOrder ? this.selectedOrderOptions(selected) : selected
   }
 
   public getOptgroupByID(id: string): Optgroup | null {
@@ -521,32 +532,18 @@ export default class Store {
     return dataSearch
   }
 
-  // Take in an array of options and reoder them based upon the selected order
+  // Selected options supplied by the initial data have no click history.
+  // Keep those remaining options in catalog order.
   public selectedOrderOptions(options: Option[]): Option[] {
-    const newOrder: Option[] = []
-    this.selectedOrder.forEach((id) => {
-      const option = options.find((opt) => opt.id === id)
+    const remaining = new Map(options.map((option) => [option.id, option]))
+    const ordered: Option[] = []
+    for (const id of this.selectedOrder) {
+      const option = remaining.get(id)
       if (option) {
-        newOrder.push(option)
+        ordered.push(option)
+        remaining.delete(id)
       }
-    })
-
-    // add any remaining options that were not in the selected order
-    options.forEach((option) => {
-      let isIn = false
-      newOrder.forEach((selectedOption) => {
-        if (option.id === selectedOption.id) {
-          isIn = true
-
-          return
-        }
-      })
-
-      if (!isIn) {
-        newOrder.push(option)
-      }
-    })
-
-    return newOrder
+    }
+    return [...ordered, ...remaining.values()]
   }
 }

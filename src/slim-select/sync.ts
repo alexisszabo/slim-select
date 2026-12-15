@@ -298,15 +298,23 @@ export default class SyncCoordinator {
    */
   private applySelection(
     values: string | string[],
-    _source: ChangeSource,
+    source: ChangeSource,
     runAfterChange: boolean
   ): void {
     const { store, select, render, events } = this.deps
 
     const selected = store.getSelected()
-    const ids = resolveSelectedIds(store, values)
+    let ids = resolveSelectedIds(store, values)
 
-    if (selectedIdsEqual(selected, ids)) {
+    if (store.keepOrder) {
+      // Only setSelected can explicitly reorder existing selections.
+      // Native changes and Select All report their options in catalog order.
+      const incoming = new Set(ids)
+      const retained = source === 'api' ? [] : selected.filter((id) => incoming.delete(id))
+      ids = [...retained, ...incoming]
+    }
+
+    if (selectedIdsEqual(selected, ids, store.keepOrder)) {
       return
     }
 
@@ -330,7 +338,7 @@ export default class SyncCoordinator {
     if (
       runAfterChange &&
       events.afterChange &&
-      !selectedIdsEqual(selected, store.getSelected())
+      !selectedIdsEqual(selected, store.getSelected(), store.keepOrder)
     ) {
       events.afterChange(store.getSelectedOptions())
     }

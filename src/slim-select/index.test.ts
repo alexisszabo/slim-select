@@ -1,7 +1,7 @@
 'use strict'
 
 import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest'
-import SlimSelect, { MODAL_MOBILE_BREAKPOINT } from '@/slim-select'
+import SlimSelect, { MODAL_MOBILE_BREAKPOINT, type Option } from '@/slim-select'
 
 /** Destroy every SlimSelect still attached to a select in the document. */
 function destroyAllSlimSelects(): void {
@@ -413,29 +413,72 @@ describe('SlimSelect Module', () => {
       expect(slim.getSelected()).toEqual(['cherry', 'apple', 'banana'])
     })
 
-    test('keepOrder: true preserves click order in getSelected', () => {
+    function orderedSelect(keepOrder = true) {
       document.body.innerHTML = `
         <select id="test" multiple>
-          <option value="1">Option 1</option>
-          <option value="2">Option 2</option>
-          <option value="3">Option 3</option>
-          <option value="4">Option 4</option>
-          <option value="5">Option 5</option>
+          <option>A</option><option>B</option><option>C</option>
         </select>
       `
-
-      const slim = new SlimSelect({
+      const afterChange = vi.fn((options: Option[]) => options.map((o) => o.value))
+      const instance = new SlimSelect({
         select: '#test',
-        settings: {
-          keepOrder: true
-        }
+        settings: { keepOrder, closeOnSelect: false },
+        events: { afterChange }
       })
+      const chips = () =>
+        Array.from(document.querySelectorAll('.ss-value:not(.ss-value-out) .ss-value-text'), (el) => el.textContent)
+      const click = (text: string) => {
+        const options = Array.from(document.querySelectorAll<HTMLElement>('.ss-option'))
+        options.find((el) => el.textContent === text)!.click()
+      }
+      return { instance, afterChange, chips, click }
+    }
 
-      // Simulate user clicking options in random order
-      slim.setSelected(['5', '2', '4', '1'])
+    test('keepOrder retains earlier clicks when adding, removing and reselecting', () => {
+      const { instance, afterChange, chips, click } = orderedSelect()
+      click('C')
+      click('A')
+      click('B')
+      expect(instance.getSelected()).toEqual(['C', 'A', 'B'])
+      expect(chips()).toEqual(['C', 'A', 'B'])
+      expect(afterChange).toHaveLastReturnedWith(['C', 'A', 'B'])
 
-      // Should maintain that exact order
-      expect(slim.getSelected()).toEqual(['5', '2', '4', '1'])
+      click('A')
+      click('A')
+      expect(instance.getSelected()).toEqual(['C', 'B', 'A'])
+      expect(chips()).toEqual(['C', 'B', 'A'])
+    })
+
+    test('keepOrder accepts an order-only update, skips exact repeats and respects silent updates', () => {
+      const { instance, afterChange, chips } = orderedSelect()
+      instance.setSelected(['C', 'A', 'B'], false)
+      instance.setSelected(['B', 'C', 'A'])
+      instance.setSelected(['B', 'C', 'A'])
+      expect(instance.getSelected()).toEqual(['B', 'C', 'A'])
+      expect(chips()).toEqual(['B', 'C', 'A'])
+      expect(afterChange).toHaveBeenCalledTimes(1)
+      expect(afterChange).toHaveLastReturnedWith(['B', 'C', 'A'])
+      instance.setSelected(['A', 'C', 'B'], false)
+      expect(chips()).toEqual(['A', 'C', 'B'])
+      expect(afterChange).toHaveBeenCalledTimes(1)
+    })
+
+    test('a native change appends new picks without moving earlier selections', async () => {
+      const { instance, chips } = orderedSelect()
+      instance.setSelected(['C', 'A'])
+      instance.selectEl.options[1].selected = true
+      instance.selectEl.dispatchEvent(new Event('change'))
+      await Promise.resolve()
+      expect(instance.getSelected()).toEqual(['C', 'A', 'B'])
+      expect(chips()).toEqual(['C', 'A', 'B'])
+    })
+
+    test('the default ignores reorder-only changes', () => {
+      const { instance, afterChange, chips } = orderedSelect(false)
+      instance.setSelected(['C', 'A'], false)
+      instance.setSelected(['A', 'C'])
+      expect(chips()).toEqual(['A', 'C'])
+      expect(afterChange).not.toHaveBeenCalled()
     })
   })
 

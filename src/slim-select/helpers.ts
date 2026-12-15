@@ -97,10 +97,14 @@ export function isEqual(a: any, b: any): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
-/** Compare selected id sets regardless of order (multi-select). */
-export function selectedIdsEqual(a: string[], b: string[]): boolean {
+/** Selection order matters only for multi-selects with keepOrder enabled. */
+export function selectedIdsEqual(a: string[], b: string[], keepOrder = false): boolean {
   if (a.length !== b.length) {
     return false
+  }
+
+  if (keepOrder) {
+    return a.every((id, i) => id === b[i])
   }
 
   const sortedA = [...a].sort()

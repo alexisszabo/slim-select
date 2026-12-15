@@ -792,16 +792,7 @@ export default class Render {
   }
 
   private renderMultipleValues(): void {
-    // Get various pieces of data
-    let currentNodes = this.main.values.childNodes as NodeListOf<HTMLDivElement>
-    let selectedOptions = this.store.filter(
-      (opt: Option) => {
-        // Only grab options that are selected and display is true
-        return opt.selected && opt.display
-      },
-      false,
-      false
-    ) as Option[]
+    const selectedOptions = this.store.getSelectedOptions().filter((option) => option.display)
 
     // If selectedOptions is empty set placeholder
     if (selectedOptions.length === 0) {
@@ -819,14 +810,9 @@ export default class Render {
     // selected values joined by commas instead of individual value pills.
     // CSS truncates the text with an ellipsis when it exceeds the container width.
     if (this.settings.multiString) {
-      let commaOptions = selectedOptions
-      if (this.settings.keepOrder) {
-        commaOptions = this.store.selectedOrderOptions(commaOptions)
-      }
-
       const commaValue = document.createElement('div')
       this.addClasses(commaValue, this.classes.multiString)
-      commaValue.textContent = commaOptions.map((o: Option) => o.text).join(', ')
+      commaValue.textContent = selectedOptions.map((o: Option) => o.text).join(', ')
 
       if (this.settings.showOptionTooltips) {
         commaValue.setAttribute('title', commaValue.textContent)
@@ -854,67 +840,31 @@ export default class Render {
       }
     }
 
-    // Lets check for data selected order
-    if (this.settings.keepOrder) {
-      selectedOptions = this.store.selectedOrderOptions(selectedOptions)
-    }
-
-    // Loop through currentNodes and only include ones that are not in selectedIDs
-    let removeNodes: HTMLDivElement[] = []
-    for (let i = 0; i < currentNodes.length; i++) {
-      const node = currentNodes[i]
-      const id = node.getAttribute('data-id')
-      if (id) {
-        // Check if id is in selectedOptions
-        const found = selectedOptions.filter((opt: Option) => {
-          return opt.id === id
-        }, false)
-
-        // If not found, add to removeNodes
-        if (!found.length) {
-          removeNodes.push(node)
-        }
+    // Reuse chips by id, moving existing ones for a reorder-only change.
+    // An exiting chip belongs to its pending animation, even when the same
+    // option is immediately selected again.
+    const chips = new Map<string, HTMLDivElement>()
+    for (const chip of Array.from(this.main.values.children) as HTMLDivElement[]) {
+      if (chip.dataset.id && !chip.classList.contains(this.classes.getFirst('valueOut'))) {
+        chips.set(chip.dataset.id, chip)
       }
     }
+
+    selectedOptions.forEach((option, index) => {
+      const chip = chips.get(option.id) ?? this.multipleValue(option)
+      const current = this.main.values.children.item(index)
+      if (current !== chip) {
+        this.main.values.insertBefore(chip, current)
+      }
+      chips.delete(option.id)
+    })
 
     const animationDuration = getAnimationTimeout(this.content.main, this.settings.timeoutDelay)
-
-    // Loop through and remove
-    for (const n of removeNodes) {
-      this.addClasses(n, this.classes.valueOut)
-      void waitForAnimationEnd(n, 'ss-valueOut', animationDuration).then(() => {
-        if (this.main.values.hasChildNodes() && this.main.values.contains(n)) {
-          this.main.values.removeChild(n)
-        }
+    for (const chip of chips.values()) {
+      this.addClasses(chip, this.classes.valueOut)
+      void waitForAnimationEnd(chip, 'ss-valueOut', animationDuration).then(() => {
+        chip.remove()
       })
-    }
-
-    // Add values that dont currently exist
-    currentNodes = this.main.values.childNodes as NodeListOf<HTMLDivElement>
-    for (let d = 0; d < selectedOptions.length; d++) {
-      let shouldAdd = true
-      for (let i = 0; i < currentNodes.length; i++) {
-        if (selectedOptions[d].id === String(currentNodes[i].dataset.id)) {
-          shouldAdd = false
-        }
-      }
-
-      // If shouldAdd, insertAdjacentElement it to the values container in the order of the selectedOptions
-      if (shouldAdd) {
-        // If keepOrder is true, we will just append it to the end
-        if (this.settings.keepOrder) {
-          this.main.values.appendChild(this.multipleValue(selectedOptions[d]))
-        } else {
-          // else we will insert it in the order of the selectedOptions
-          if (currentNodes.length === 0) {
-            this.main.values.appendChild(this.multipleValue(selectedOptions[d]))
-          } else if (d === 0) {
-            this.main.values.insertBefore(this.multipleValue(selectedOptions[d]), currentNodes[d])
-          } else {
-            currentNodes[d - 1].insertAdjacentElement('afterend', this.multipleValue(selectedOptions[d]))
-          }
-        }
-      }
     }
 
     this.updateMultipleValueDeleteVisibility()
@@ -929,12 +879,10 @@ export default class Render {
   }
 
   private getMinimumSelectionIds(): string[] {
-    let selected = this.store.getSelectedOptions()
-    if (this.settings.keepOrder) {
-      selected = this.store.selectedOrderOptions(selected)
-    }
-
-    return selected.slice(0, this.settings.minSelected).map((option) => option.id)
+    return this.store
+      .getSelectedOptions()
+      .slice(0, this.settings.minSelected)
+      .map((option) => option.id)
   }
 
   private getValueChips(): HTMLDivElement[] {
