@@ -38,6 +38,29 @@ test.describe('multi select', () => {
     expect(await values()).toEqual(['', 'A', 'C'])
   })
 
+  test('keepOrder leaves other form fields in place', async ({ page }) => {
+    const entries = await page.evaluate(() => {
+      const form = document.createElement('form')
+      form.innerHTML = `
+        <input name="rows[][name]" value="a">
+        <select name="rows[][tags][]" multiple><option>1</option><option>2</option></select>
+        <input name="rows[][name]" value="b">
+        <input name="rows[][tags][]" value="3">`
+      document.body.append(form)
+      const select = form.querySelector('select')!
+      const slim = new (window as any).SlimSelect({ select, settings: { keepOrder: true } })
+      slim.setSelected(['2', '1'])
+      return Array.from(new FormData(form), ([name, value]) => `${name}=${value}`)
+    })
+    expect(entries).toEqual([
+      'rows[][name]=a',
+      'rows[][tags][]=2',
+      'rows[][tags][]=1',
+      'rows[][name]=b',
+      'rows[][tags][]=3'
+    ])
+  })
+
   test('stays open when closeOnSelect is false', async ({ page }) => {
     await openSelect(page, 'multi')
     await option(page, 'multi', 'Green').click()

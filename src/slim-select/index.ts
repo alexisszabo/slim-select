@@ -386,13 +386,15 @@ export default class SlimSelect {
     if (selectedIdsEqual(values, ordered, true) || !selectedIdsEqual(values, ordered)) return
 
     // Other inputs can share the name. Only replace a unique match.
-    const entries = formData.getAll(name)
-    const matches = entries.flatMap((_, i) => (values.every((value, j) => entries[i + j] === value) ? [i] : []))
+    const entries = Array.from(formData)
+    const named = entries.filter(([key]) => key === name)
+    const matches = named.flatMap((_, i) => (values.every((value, j) => named[i + j]?.[1] === value) ? [i] : []))
     if (matches.length !== 1) return
 
-    entries.splice(matches[0], values.length, ...ordered)
-    formData.delete(name)
-    for (const entry of entries) formData.append(name, entry)
+    // Rebuild every entry so the other fields keep their positions.
+    ordered.forEach((value, i) => (named[matches[0] + i][1] = value))
+    for (const [key] of entries) formData.delete(key)
+    for (const [key, value] of entries) formData.append(key, value)
   }
 
   // Will take in a string or array of strings and set the selected by either the id or value
