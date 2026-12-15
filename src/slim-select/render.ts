@@ -937,7 +937,12 @@ export default class Render {
   }
 
   private getMinimumSelectionIds(): string[] {
-    return this.store.getSelected().slice(0, this.settings.minSelected)
+    let selected = this.store.getSelectedOptions()
+    if (this.settings.keepOrder) {
+      selected = this.store.selectedOrderOptions(selected)
+    }
+
+    return selected.slice(0, this.settings.minSelected).map((option) => option.id)
   }
 
   private getValueChips(): HTMLDivElement[] {
