@@ -533,6 +533,7 @@ export default class Store {
   // Take in an array of options and reoder them based upon the selected order
   public selectedOrderOptions(options: Option[]): Option[] {
     const newOrder: Option[] = []
+    // setData can repeat an id when options share a value
     new Set(this.selectedOrder).forEach((id) => {
       const option = options.find((opt) => opt.id === id)
       if (option) {

@@ -374,6 +374,7 @@ export default class SlimSelect {
     return this.store.getSelectedValues()
   }
 
+  /** Browsers submit options in DOM order, so put this select's entries in selection order. */
   private orderFormData = ({ formData, target }: FormDataEvent): void => {
     const { name, form } = this.selectEl
     if (!name || !form || form !== target || this.selectEl.matches(':disabled')) return

@@ -97,6 +97,7 @@ export function isEqual(a: any, b: any): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+/** Compare selected ids, ignoring order unless keepOrder is set. */
 export function selectedIdsEqual(a: string[], b: string[], keepOrder = false): boolean {
   if (a.length !== b.length) {
     return false

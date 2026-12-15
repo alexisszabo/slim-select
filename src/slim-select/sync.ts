@@ -306,6 +306,7 @@ export default class SyncCoordinator {
     const selected = store.getSelected()
     let ids = resolveSelectedIds(store, values)
 
+    // Only API calls set the order. Native and UI changes can arrive in option order, so append new picks.
     if (store.keepOrder) {
       const incoming = new Set(ids)
       const retained = source === 'api' ? [] : selected.filter((id) => incoming.delete(id))
