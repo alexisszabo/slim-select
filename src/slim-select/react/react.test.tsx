@@ -103,6 +103,26 @@ describe('SlimSelect React Component', () => {
       expect(slim.getSelected()).toEqual(['2', '3'])
     })
 
+    test('keepOrder emits a reorder without sorting the parent value', async () => {
+      const ref = createRef<SlimSelectRef>()
+      const onChange = vi.fn()
+      const value = ['3', '1', '2']
+      render(
+        <SlimSelectReact
+          ref={ref}
+          multiple
+          data={BASIC_DATA}
+          settings={{ keepOrder: true }}
+          value={value}
+          onChange={onChange}
+        />
+      )
+      const slim = await expectSlimSelect(ref)
+      slim.setSelected(['2', '3', '1'])
+      expect(onChange).toHaveBeenCalledWith(['2', '3', '1'])
+      expect(value).toEqual(['3', '1', '2'])
+    })
+
     test('calls onChange when selection changes', async () => {
       const onChangeMock = vi.fn()
       const ref = createRef<SlimSelectRef>()
