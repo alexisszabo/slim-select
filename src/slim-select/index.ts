@@ -55,7 +55,7 @@ export default class SlimSelect {
   public sync!: SyncCoordinator
   public lifecycle!: Lifecycle
   private globalEvents!: GlobalEvents
-  private orderedForm?: HTMLFormElement
+  private formDataTarget?: GlobalEventHandlers
   /** Invalidates in-flight API search responses when the query changes or clears. */
   private searchGeneration = 0
 
@@ -169,9 +169,10 @@ export default class SlimSelect {
     // Set store class
     const data = config.data ? config.data : this.select.getData()
     this.store = new Store(this.settings.isMultiple ? 'multiple' : 'single', data, this.settings.keepOrder)
-    if (this.store.keepOrder && this.selectEl.form) {
-      this.orderedForm = this.selectEl.form
-      this.orderedForm.addEventListener('formdata', this.orderFormData)
+    if (this.store.keepOrder) {
+      // Without a form yet, listen on the document in case the select joins one later
+      this.formDataTarget = this.selectEl.form ?? document
+      this.formDataTarget.addEventListener('formdata', this.orderFormData)
     }
 
     // If data is passed update the original select element
@@ -373,26 +374,37 @@ export default class SlimSelect {
   }
 
   private orderFormData = ({ formData, target }: FormDataEvent): void => {
-    const { name, form, selectedOptions } = this.selectEl
-    if (!name || form !== target || this.selectEl.matches(':disabled')) return
+    const { name, form } = this.selectEl
+    if (!name || !form || form !== target || this.selectEl.matches(':disabled')) return
 
-    const values = Array.from(selectedOptions)
-      .filter((option) => !option.matches(':disabled'))
-      .map((option) => option.value)
+    const submitted = (select: HTMLSelectElement) =>
+      Array.from(select.selectedOptions).filter((option) => !option.matches(':disabled'))
+    const values = submitted(this.selectEl).map((option) => option.value)
     if (values.length < 2) return
 
     const included = new Set(values)
     const ordered = this.getSelected().filter((value) => included.has(value))
     if (selectedIdsEqual(values, ordered, true) || !selectedIdsEqual(values, ordered)) return
 
-    // Other inputs can share the name. Only replace a unique match.
+    // Other inputs can share the name
     const entries = Array.from(formData)
     const named = entries.filter(([key]) => key === name)
     const matches = named.flatMap((_, i) => (values.every((value, j) => named[i + j]?.[1] === value) ? [i] : []))
-    if (matches.length !== 1) return
+    let start = matches[0]
+    if (matches.length > 1) {
+      // Several fields hold the same values, so count the entries before this select
+      start = 0
+      for (const field of Array.from(form.elements) as HTMLInputElement[]) {
+        if ((field as Element) === this.selectEl) break
+        if (field.name !== name || !field.matches('input:enabled, select:enabled, textarea:enabled')) continue
+        if (field instanceof HTMLSelectElement) start += submitted(field).length
+        else if (field.checked || !/^(checkbox|radio|submit|button|reset)$/.test(field.type)) start++
+      }
+    }
+    if (!matches.includes(start)) return
 
     // Rebuild every entry so the other fields keep their positions.
-    ordered.forEach((value, i) => (named[matches[0] + i][1] = value))
+    ordered.forEach((value, i) => (named[start + i][1] = value))
     for (const [key] of entries) formData.delete(key)
     for (const [key, value] of entries) formData.append(key, value)
   }
@@ -602,7 +614,7 @@ export default class SlimSelect {
   }
 
   public destroy(): void {
-    this.orderedForm?.removeEventListener('formdata', this.orderFormData)
+    this.formDataTarget?.removeEventListener('formdata', this.orderFormData)
     this.lifecycle.destroy()
 
     this.render.stopPositionTracking()

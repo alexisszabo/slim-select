@@ -61,6 +61,49 @@ test.describe('multi select', () => {
     ])
   })
 
+  test('keepOrder finds its own values when fields share a name', async ({ page }) => {
+    const values = await page.evaluate(() => {
+      const form = document.createElement('form')
+      const select = '<select name="tags[]" multiple><option>1</option><option>2</option></select>'
+      form.innerHTML = `
+        <fieldset name="tags[]">
+          <input type="hidden" name="tags[]" value="1">
+          <input type="checkbox" name="tags[]" value="2" checked>
+          <input type="checkbox" name="tags[]" value="3">
+          <input type="text" name="tags[]" value="4" disabled>
+          <button name="tags[]" value="5"></button>
+        </fieldset>
+        ${select}${select}`
+      document.body.append(form)
+      const [first, second] = form.querySelectorAll('select')
+      for (const el of [second, first]) {
+        const slim = new (window as any).SlimSelect({ select: el, settings: { keepOrder: true } })
+        slim.setSelected(['2', '1'])
+      }
+      return new FormData(form).getAll('tags[]')
+    })
+    expect(values).toEqual(['1', '2', '2', '1', '2', '1'])
+  })
+
+  test('keepOrder submits in order when the select joins a form later', async ({ page }) => {
+    const [ordered, destroyed] = await page.evaluate(() => {
+      const select = document.createElement('select')
+      select.name = 'items'
+      select.multiple = true
+      select.innerHTML = '<option>A</option><option>B</option><option>C</option>'
+      const slim = new (window as any).SlimSelect({ select, settings: { keepOrder: true } })
+      slim.setSelected(['C', 'A', 'B'])
+      const form = document.createElement('form')
+      form.append(select)
+      document.body.append(form)
+      const ordered = new FormData(form).getAll('items')
+      slim.destroy()
+      return [ordered, new FormData(form).getAll('items')]
+    })
+    expect(ordered).toEqual(['C', 'A', 'B'])
+    expect(destroyed).toEqual(['A', 'B', 'C'])
+  })
+
   test('stays open when closeOnSelect is false', async ({ page }) => {
     await openSelect(page, 'multi')
     await option(page, 'multi', 'Green').click()
