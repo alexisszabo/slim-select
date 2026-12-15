@@ -366,6 +366,30 @@ describe('SlimSelect Module', () => {
     })
   })
 
+  describe('chips while a removed one animates out', () => {
+    const liveChips = () =>
+      Array.from(document.querySelectorAll('.ss-value:not(.ss-value-out) .ss-value-text'), (el) => el.textContent)
+
+    beforeEach(() => {
+      document.body.innerHTML = '<select multiple><option>A</option><option>B</option><option>C</option></select>'
+    })
+
+    test('reselecting the removed item shows its chip again', () => {
+      const slim = new SlimSelect({ select: 'select' })
+      slim.setSelected(['A', 'B'])
+      slim.setSelected(['B'])
+      slim.setSelected(['A', 'B'])
+      expect(liveChips()).toEqual(['A', 'B'])
+    })
+
+    test('an item added in its place goes in option order', () => {
+      const slim = new SlimSelect({ select: 'select' })
+      slim.setSelected(['A', 'B'])
+      slim.setSelected(['B', 'C'])
+      expect(liveChips()).toEqual(['B', 'C'])
+    })
+  })
+
   describe('keepOrder setting', () => {
     test('keepOrder: false returns values in DOM order (default)', () => {
       document.body.innerHTML = `

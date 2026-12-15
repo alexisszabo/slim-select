@@ -898,30 +898,17 @@ export default class Render {
       let shouldAdd = true
       for (let i = 0; i < currentNodes.length; i++) {
         if (selectedOptions[d].id === String(currentNodes[i].dataset.id)) {
-          if (this.settings.keepOrder) {
-            const chip = currentNodes[i]
-            if (chip.classList.contains(valueOut)) continue
-            if (chip !== liveChip) this.main.values.insertBefore(chip, liveChip)
-          }
+          const chip = currentNodes[i]
+          if (chip.classList.contains(valueOut)) continue
+          if (this.settings.keepOrder && chip !== liveChip) this.main.values.insertBefore(chip, liveChip)
           shouldAdd = false
           break
         }
       }
 
-      // If shouldAdd, insertAdjacentElement it to the values container in the order of the selectedOptions
+      // If shouldAdd, insert it into the values container in the order of the selectedOptions
       if (shouldAdd) {
-        if (this.settings.keepOrder) {
-          this.main.values.insertBefore(this.multipleValue(selectedOptions[d]), liveChip)
-        } else {
-          // else we will insert it in the order of the selectedOptions
-          if (currentNodes.length === 0) {
-            this.main.values.appendChild(this.multipleValue(selectedOptions[d]))
-          } else if (d === 0) {
-            this.main.values.insertBefore(this.multipleValue(selectedOptions[d]), currentNodes[d])
-          } else {
-            currentNodes[d - 1].insertAdjacentElement('afterend', this.multipleValue(selectedOptions[d]))
-          }
-        }
+        this.main.values.insertBefore(this.multipleValue(selectedOptions[d]), liveChip)
       }
     }
 
