@@ -100,12 +100,7 @@ describe('SlimSelect Vue Component', () => {
     test('keepOrder emits a reorder without sorting the parent modelValue', async () => {
       const modelValue = ['opt3', 'opt1', 'opt2']
       wrapper = mount(SlimSelectVue, {
-        props: {
-          modelValue,
-          multiple: true,
-          settings: { keepOrder: true },
-          data: THREE_OPTIONS
-        }
+        props: { modelValue, multiple: true, settings: { keepOrder: true }, data: THREE_OPTIONS }
       })
       await nextTick()
       wrapper.vm.slim.setSelected(['opt2', 'opt3', 'opt1'])

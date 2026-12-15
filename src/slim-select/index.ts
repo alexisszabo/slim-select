@@ -372,8 +372,6 @@ export default class SlimSelect {
     return this.store.getSelectedValues()
   }
 
-  // Browsers serialize options in DOM order. Reorder just this select's
-  // entries at submission time so optgroups and the catalog stay intact.
   private orderFormData = ({ formData, target }: FormDataEvent): void => {
     const { name, form, selectedOptions } = this.selectEl
     if (!name || form !== target || this.selectEl.matches(':disabled')) return
@@ -383,13 +381,11 @@ export default class SlimSelect {
       .map((option) => option.value)
     if (values.length < 2) return
 
-    // Never add a disabled value or change which values the browser sent.
     const included = new Set(values)
     const ordered = this.getSelected().filter((value) => included.has(value))
     if (selectedIdsEqual(values, ordered, true) || !selectedIdsEqual(values, ordered)) return
 
-    // A hidden input may share the name. Only rewrite an unambiguous
-    // contiguous run of successful options, leaving other entries alone.
+    // Other inputs can share the name. Only replace a unique match.
     const entries = formData.getAll(name)
     const matches = entries.flatMap((_, i) => (values.every((value, j) => entries[i + j] === value) ? [i] : []))
     if (matches.length !== 1) return

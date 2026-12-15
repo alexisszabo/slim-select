@@ -107,16 +107,8 @@ describe('SlimSelect React Component', () => {
       const ref = createRef<SlimSelectRef>()
       const onChange = vi.fn()
       const value = ['3', '1', '2']
-      render(
-        <SlimSelectReact
-          ref={ref}
-          multiple
-          data={BASIC_DATA}
-          settings={{ keepOrder: true }}
-          value={value}
-          onChange={onChange}
-        />
-      )
+      const props = { data: BASIC_DATA, settings: { keepOrder: true }, value, onChange }
+      render(<SlimSelectReact ref={ref} multiple {...props} />)
       const slim = await expectSlimSelect(ref)
       slim.setSelected(['2', '3', '1'])
       expect(onChange).toHaveBeenCalledWith(['2', '3', '1'])

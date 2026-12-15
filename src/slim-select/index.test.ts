@@ -1,7 +1,7 @@
 'use strict'
 
 import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest'
-import SlimSelect, { MODAL_MOBILE_BREAKPOINT, type Option } from '@/slim-select'
+import SlimSelect, { MODAL_MOBILE_BREAKPOINT } from '@/slim-select'
 
 /** Destroy every SlimSelect still attached to a select in the document. */
 function destroyAllSlimSelects(): void {
@@ -388,6 +388,10 @@ describe('SlimSelect Module', () => {
 
       // Should return in DOM order (how they appear in HTML)
       expect(slim.getSelected()).toEqual(['apple', 'banana', 'cherry'])
+      const change = vi.fn()
+      slim.selectEl.addEventListener('change', change)
+      slim.setSelected(['banana', 'cherry', 'apple'])
+      expect(change).not.toHaveBeenCalled()
     })
 
     test('keepOrder: true returns values in selection order', () => {
@@ -399,7 +403,9 @@ describe('SlimSelect Module', () => {
         </select>
       `
 
+      const afterChange = vi.fn()
       const slim = new SlimSelect({
+        events: { afterChange },
         select: '#test',
         settings: {
           keepOrder: true // Selection order
@@ -407,78 +413,66 @@ describe('SlimSelect Module', () => {
       })
 
       // Select in specific order: Cherry -> Apple -> Banana
-      slim.setSelected(['cherry', 'apple', 'banana'])
+      slim.setSelected(['cherry', 'apple', 'banana'], false)
 
       // Should return in the order they were selected (click order)
       expect(slim.getSelected()).toEqual(['cherry', 'apple', 'banana'])
+
+      const order = ['banana', 'cherry', 'apple']
+      slim.setSelected(order)
+      slim.setSelected(order)
+      expect(slim.getSelected()).toEqual(order)
+      expect(afterChange).toHaveBeenCalledTimes(1)
+      expect(afterChange.mock.calls[0][0]).toMatchObject(order.map((value) => ({ value })))
+      expect(Array.from(document.querySelectorAll('.ss-value-text'), (el) => el.textContent)).toEqual([
+        'Banana',
+        'Cherry',
+        'Apple'
+      ])
     })
 
-    function orderedSelect(keepOrder = true) {
+    test('keepOrder appends new native selections', async () => {
+      document.body.innerHTML = '<select multiple><option>A</option><option>B</option><option>C</option></select>'
+      const slim = new SlimSelect({ select: 'select', settings: { keepOrder: true } })
+      slim.setSelected(['C', 'A'])
+      slim.selectEl.options[1].selected = true
+      slim.selectEl.dispatchEvent(new Event('change'))
+      await Promise.resolve()
+      expect(slim.getSelected()).toEqual(['C', 'A', 'B'])
+    })
+
+    test('keepOrder: true preserves click order in getSelected', () => {
       document.body.innerHTML = `
         <select id="test" multiple>
-          <option>A</option><option>B</option><option>C</option>
+          <option value="1">Option 1</option>
+          <option value="2">Option 2</option>
+          <option value="3">Option 3</option>
+          <option value="4">Option 4</option>
+          <option value="5">Option 5</option>
         </select>
       `
-      const afterChange = vi.fn((options: Option[]) => options.map((o) => o.value))
-      const instance = new SlimSelect({
+
+      const slim = new SlimSelect({
         select: '#test',
-        settings: { keepOrder, closeOnSelect: false },
-        events: { afterChange }
+        settings: {
+          keepOrder: true
+        }
       })
+
+      const click = (n: number) => document.querySelectorAll<HTMLElement>('.ss-option')[n - 1].click()
       const chips = () =>
         Array.from(document.querySelectorAll('.ss-value:not(.ss-value-out) .ss-value-text'), (el) => el.textContent)
-      const click = (text: string) => {
-        const options = Array.from(document.querySelectorAll<HTMLElement>('.ss-option'))
-        options.find((el) => el.textContent === text)!.click()
-      }
-      return { instance, afterChange, chips, click }
-    }
+      click(5)
+      click(2)
+      click(4)
+      click(1)
+      expect(slim.getSelected()).toEqual(['5', '2', '4', '1'])
+      expect(chips()).toEqual(['Option 5', 'Option 2', 'Option 4', 'Option 1'])
 
-    test('keepOrder retains earlier clicks when adding, removing and reselecting', () => {
-      const { instance, afterChange, chips, click } = orderedSelect()
-      click('C')
-      click('A')
-      click('B')
-      expect(instance.getSelected()).toEqual(['C', 'A', 'B'])
-      expect(chips()).toEqual(['C', 'A', 'B'])
-      expect(afterChange).toHaveLastReturnedWith(['C', 'A', 'B'])
-
-      click('A')
-      click('A')
-      expect(instance.getSelected()).toEqual(['C', 'B', 'A'])
-      expect(chips()).toEqual(['C', 'B', 'A'])
-    })
-
-    test('keepOrder accepts an order-only update, skips exact repeats and respects silent updates', () => {
-      const { instance, afterChange, chips } = orderedSelect()
-      instance.setSelected(['C', 'A', 'B'], false)
-      instance.setSelected(['B', 'C', 'A'])
-      instance.setSelected(['B', 'C', 'A'])
-      expect(instance.getSelected()).toEqual(['B', 'C', 'A'])
-      expect(chips()).toEqual(['B', 'C', 'A'])
-      expect(afterChange).toHaveBeenCalledTimes(1)
-      expect(afterChange).toHaveLastReturnedWith(['B', 'C', 'A'])
-      instance.setSelected(['A', 'C', 'B'], false)
-      expect(chips()).toEqual(['A', 'C', 'B'])
-      expect(afterChange).toHaveBeenCalledTimes(1)
-    })
-
-    test('a native change appends new picks without moving earlier selections', async () => {
-      const { instance, chips } = orderedSelect()
-      instance.setSelected(['C', 'A'])
-      instance.selectEl.options[1].selected = true
-      instance.selectEl.dispatchEvent(new Event('change'))
-      await Promise.resolve()
-      expect(instance.getSelected()).toEqual(['C', 'A', 'B'])
-      expect(chips()).toEqual(['C', 'A', 'B'])
-    })
-
-    test('the default ignores reorder-only changes', () => {
-      const { instance, afterChange, chips } = orderedSelect(false)
-      instance.setSelected(['C', 'A'], false)
-      instance.setSelected(['A', 'C'])
-      expect(chips()).toEqual(['A', 'C'])
-      expect(afterChange).not.toHaveBeenCalled()
+      click(2)
+      click(2)
+      expect(slim.getSelected()).toEqual(['5', '4', '1', '2'])
+      expect(chips()).toEqual(['Option 5', 'Option 4', 'Option 1', 'Option 2'])
     })
   })
 

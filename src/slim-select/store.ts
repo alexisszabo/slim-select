@@ -230,10 +230,12 @@ export default class Store {
     // Convert new data to full data array
     const newData = this.partialToFullData(data)
 
-    const selectedOptionsBeforeUpdate =
-      preserveSelected || this.keepOrder ? this.getSelectedOptions() : []
+    let selectedOptionsBeforeUpdate: Option[] = []
 
     if (preserveSelected) {
+      // Get currently selected options before updating data
+      selectedOptionsBeforeUpdate = this.getSelectedOptions()
+
       // Check which selected options are missing from new data
       const missingSelected: Option[] = []
       selectedOptionsBeforeUpdate.forEach((selectedOption) => {
@@ -255,15 +257,13 @@ export default class Store {
 
       this.setSelectedBy('id', selectedIds, allowEmptySelection)
     } else {
-      this.data = newData
-      // Native option edits can regenerate ids. Retain the order of the
-      // surviving picks, but let the incoming data decide membership.
       if (this.keepOrder) {
-        this.selectedOrder = selectedOptionsBeforeUpdate.flatMap((selected) => {
-          const match = this.findOptionInData(newData, selected)
+        this.selectedOrder = this.getSelectedOptions().flatMap((option) => {
+          const match = this.findOptionInData(newData, option)
           return match?.selected ? [match.id] : []
         })
       }
+      this.data = newData
     }
 
     // Run this.data through setSelected by value
@@ -397,8 +397,6 @@ export default class Store {
       }
     }
 
-    // Clicks, callbacks, and search all build on this selection. Keep the
-    // catalog in its original order even when the selected values differ.
     return this.keepOrder ? this.selectedOrderOptions(selected) : selected
   }
 
@@ -532,18 +530,32 @@ export default class Store {
     return dataSearch
   }
 
-  // Selected options supplied by the initial data have no click history.
-  // Keep those remaining options in catalog order.
+  // Take in an array of options and reoder them based upon the selected order
   public selectedOrderOptions(options: Option[]): Option[] {
-    const remaining = new Map(options.map((option) => [option.id, option]))
-    const ordered: Option[] = []
-    for (const id of this.selectedOrder) {
-      const option = remaining.get(id)
+    const newOrder: Option[] = []
+    new Set(this.selectedOrder).forEach((id) => {
+      const option = options.find((opt) => opt.id === id)
       if (option) {
-        ordered.push(option)
-        remaining.delete(id)
+        newOrder.push(option)
       }
-    }
-    return [...ordered, ...remaining.values()]
+    })
+
+    // add any remaining options that were not in the selected order
+    options.forEach((option) => {
+      let isIn = false
+      newOrder.forEach((selectedOption) => {
+        if (option.id === selectedOption.id) {
+          isIn = true
+
+          return
+        }
+      })
+
+      if (!isIn) {
+        newOrder.push(option)
+      }
+    })
+
+    return newOrder
   }
 }

@@ -307,8 +307,6 @@ export default class SyncCoordinator {
     let ids = resolveSelectedIds(store, values)
 
     if (store.keepOrder) {
-      // Only setSelected can explicitly reorder existing selections.
-      // Native changes and Select All report their options in catalog order.
       const incoming = new Set(ids)
       const retained = source === 'api' ? [] : selected.filter((id) => incoming.delete(id))
       ids = [...retained, ...incoming]
