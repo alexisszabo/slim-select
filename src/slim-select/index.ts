@@ -1,7 +1,7 @@
 import CssClasses from './classes'
 import { getAnimationTimeout } from './animations'
 import GlobalEvents, { hasClassInTree } from './events'
-import { debounce, getAssociatedLabelText } from './helpers'
+import { debounce, getAssociatedLabelText, selectedIdsEqual } from './helpers'
 import Lifecycle from './lifecycle'
 import Render, { CloseInfo } from './render'
 import Select from './select'
@@ -55,6 +55,7 @@ export default class SlimSelect {
   public sync!: SyncCoordinator
   public lifecycle!: Lifecycle
   private globalEvents!: GlobalEvents
+  private orderedForm?: HTMLFormElement
   /** Invalidates in-flight API search responses when the query changes or clears. */
   private searchGeneration = 0
 
@@ -168,6 +169,10 @@ export default class SlimSelect {
     // Set store class
     const data = config.data ? config.data : this.select.getData()
     this.store = new Store(this.settings.isMultiple ? 'multiple' : 'single', data, this.settings.keepOrder)
+    if (this.store.keepOrder && this.selectEl.form) {
+      this.orderedForm = this.selectEl.form
+      this.orderedForm.addEventListener('formdata', this.orderFormData)
+    }
 
     // If data is passed update the original select element
     if (config.data) {
@@ -365,6 +370,33 @@ export default class SlimSelect {
 
   public getSelected(): string[] {
     return this.store.getSelectedValues()
+  }
+
+  // Browsers serialize options in DOM order. Reorder just this select's
+  // entries at submission time so optgroups and the catalog stay intact.
+  private orderFormData = ({ formData, target }: FormDataEvent): void => {
+    const { name, form, selectedOptions } = this.selectEl
+    if (!name || form !== target || this.selectEl.matches(':disabled')) return
+
+    const values = Array.from(selectedOptions)
+      .filter((option) => !option.matches(':disabled'))
+      .map((option) => option.value)
+    if (values.length < 2) return
+
+    // Never add a disabled value or change which values the browser sent.
+    const included = new Set(values)
+    const ordered = this.getSelected().filter((value) => included.has(value))
+    if (selectedIdsEqual(values, ordered, true) || !selectedIdsEqual(values, ordered)) return
+
+    // A hidden input may share the name. Only rewrite an unambiguous
+    // contiguous run of successful options, leaving other entries alone.
+    const entries = formData.getAll(name)
+    const matches = entries.flatMap((_, i) => (values.every((value, j) => entries[i + j] === value) ? [i] : []))
+    if (matches.length !== 1) return
+
+    entries.splice(matches[0], values.length, ...ordered)
+    formData.delete(name)
+    for (const entry of entries) formData.append(name, entry)
   }
 
   // Will take in a string or array of strings and set the selected by either the id or value
@@ -572,6 +604,7 @@ export default class SlimSelect {
   }
 
   public destroy(): void {
+    this.orderedForm?.removeEventListener('formdata', this.orderFormData)
     this.lifecycle.destroy()
 
     this.render.stopPositionTracking()

@@ -29,15 +29,16 @@ export default defineComponent({
       the options).
     </p>
     <p>
-      This setting is particularly useful when the order of selections matters for your application logic, such as when
-      building ordered lists, prioritizing selections, or maintaining user interaction patterns. It gives you control
-      over whether to preserve the original HTML structure or respect the user's selection sequence.
+      With <code>keepOrder: true</code>, chips, <code>getSelected()</code> and change callbacks follow the order you
+      choose. Selecting an item again after removing it puts it last. Pass the same values in a different order to
+      <code>setSelected()</code> to reorder them.
     </p>
 
     <div class="alert info">
       <p>
-        <strong>Important:</strong> This maintains <strong>selection order</strong> (the order you clicked), NOT DOM
-        order!
+        The menu and the native <code>selectedOptions</code> collection stay in DOM order. In browsers that support the
+        <code>formdata</code> event, the form containing the select at initialization submits its values in selection
+        order. Give the select a unique field name so its entries can be identified reliably.
       </p>
     </div>
 
